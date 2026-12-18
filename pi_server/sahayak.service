@@ -1,0 +1,17 @@
+# sudo cp sahayak.service /etc/systemd/system/ && sudo systemctl daemon-reload && sudo systemctl enable --now sahayak
+# Credentials come from .env (EnvironmentFile takes values literally, so the '$' in the hash is safe).
+[Unit]
+Description=SAHAYAK / SAHARA 2.0 control server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=sahara
+WorkingDirectory=/home/sahara/pi_server
+EnvironmentFile=/home/sahara/pi_server/.env
+ExecStart=/home/sahara/sahayak/bin/python -u server.py
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

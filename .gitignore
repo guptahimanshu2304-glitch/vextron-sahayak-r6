@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+*.log
+.DS_Store
+# model weights / exports are large
+*.pt
+*_ncnn_model/
+
+# secrets - never commit
+.env
+.sahara_auth*

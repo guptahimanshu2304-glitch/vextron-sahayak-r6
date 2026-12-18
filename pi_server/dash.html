@@ -1,0 +1,630 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SAHARA 2.0 Ground Control</title>
+<style>
+:root{
+  --bg:#05070b; --bg2:#0a0f17;
+  --panel:rgba(255,255,255,.035);
+  --panel2:rgba(255,255,255,.055);
+  --line:rgba(255,255,255,.09);
+  --line2:rgba(255,255,255,.16);
+  --ink:#e8eef6; --dim:#8b97a8; --faint:#5d6878;
+  --ok:#2de0c0; --warn:#ffb020; --bad:#ff4d5e; --info:#5aa9ff;
+  --r:14px;
+  --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  --sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  background:
+    radial-gradient(1100px 620px at 12% -8%, rgba(45,224,192,.10), transparent 60%),
+    radial-gradient(900px 520px at 88% 0%, rgba(90,169,255,.09), transparent 62%),
+    linear-gradient(180deg,var(--bg2),var(--bg) 55%);
+  color:var(--ink); font-family:var(--sans);
+  overflow:hidden;
+}
+/* ---------- header ---------- */
+header{
+  height:54px; display:flex; align-items:center; gap:14px;
+  padding:0 18px; border-bottom:1px solid var(--line);
+  background:rgba(5,7,11,.72); backdrop-filter:blur(14px);
+}
+.brand{display:flex;align-items:center;gap:10px;margin-right:6px}
+.mark{
+  width:28px;height:28px;border-radius:8px;display:grid;place-items:center;
+  background:linear-gradient(140deg,var(--ok),#1b8fb8);
+  color:#04121a;font-weight:800;font-size:14px;
+  box-shadow:0 0 18px rgba(45,224,192,.35);
+}
+.brand b{letter-spacing:.20em;font-size:14px;font-weight:700}
+.brand s{text-decoration:none;color:var(--faint);font-size:10.5px;letter-spacing:.14em;display:block;margin-top:-2px}
+.pills{margin-left:auto;display:flex;gap:7px;flex-wrap:wrap}
+.pill{
+  display:inline-flex;align-items:center;gap:7px;
+  padding:5px 11px;border-radius:999px;border:1px solid var(--line);
+  background:var(--panel);font:600 10.5px/1 var(--mono);
+  letter-spacing:.09em;color:var(--dim);white-space:nowrap;
+}
+.pill i{width:6px;height:6px;border-radius:50%;background:var(--faint);box-shadow:0 0 0 0 transparent}
+.pill.on{color:var(--ok);border-color:rgba(45,224,192,.34);background:rgba(45,224,192,.07)}
+.pill.on i{background:var(--ok);box-shadow:0 0 9px var(--ok)}
+.pill.wr{color:var(--warn);border-color:rgba(255,176,32,.32);background:rgba(255,176,32,.07)}
+.pill.wr i{background:var(--warn);box-shadow:0 0 9px var(--warn)}
+.pill.er{color:var(--bad);border-color:rgba(255,77,94,.32);background:rgba(255,77,94,.07)}
+.pill.er i{background:var(--bad);box-shadow:0 0 9px var(--bad)}
+button.out{width:auto;padding:5px 11px;border-radius:999px;font-size:10.5px;letter-spacing:.09em;color:var(--dim)}
+
+/* ---------- layout ---------- */
+.wrap{
+  height:calc(100vh - 54px); padding:14px;
+  display:grid; grid-template-columns:minmax(0,1fr) 336px; gap:14px;
+}
+.stage{position:relative; display:grid; grid-template-columns:1.22fr 1fr; gap:14px; min-width:0}
+.feed{
+  position:relative; border:1px solid var(--line); border-radius:var(--r);
+  overflow:hidden; background:#000; min-width:0;
+  box-shadow:0 18px 50px rgba(0,0,0,.5), inset 0 0 0 1px rgba(255,255,255,.02);
+}
+.feed img{width:100%;height:100%;object-fit:cover;display:block}
+.tag{
+  position:absolute;top:11px;left:11px;z-index:4;
+  display:flex;align-items:center;gap:7px;
+  padding:6px 11px;border-radius:9px;
+  background:rgba(5,8,12,.72);border:1px solid var(--line2);
+  backdrop-filter:blur(8px);
+  font:700 10.5px/1 var(--mono);letter-spacing:.13em;
+}
+.tag em{font-style:normal;color:var(--faint);font-weight:600;letter-spacing:.06em}
+.tag .led{width:6px;height:6px;border-radius:50%;background:var(--ok);box-shadow:0 0 8px var(--ok);animation:bl 2.1s infinite}
+@keyframes bl{0%,100%{opacity:1}50%{opacity:.28}}
+.scan{position:absolute;inset:0;pointer-events:none;z-index:2;
+  background:repeating-linear-gradient(180deg,rgba(255,255,255,.028) 0 1px,transparent 1px 3px)}
+.vig{position:absolute;inset:0;pointer-events:none;z-index:2;
+  box-shadow:inset 0 0 90px rgba(0,0,0,.6)}
+
+/* corner ticks */
+.feed:before,.feed:after{content:"";position:absolute;width:20px;height:20px;z-index:3;pointer-events:none;
+  border-color:rgba(45,224,192,.45);border-style:solid;border-width:0}
+.feed:before{top:9px;right:9px;border-top-width:1.5px;border-right-width:1.5px;border-radius:0 5px 0 0}
+.feed:after{bottom:9px;left:9px;border-bottom-width:1.5px;border-left-width:1.5px;border-radius:0 0 0 5px}
+
+/* ---------- sensor overlay ---------- */
+.hud{
+  position:absolute;left:11px;right:11px;bottom:11px;z-index:5;
+  display:flex;flex-wrap:wrap;gap:6px;
+}
+.chip{
+  display:flex;align-items:baseline;gap:7px;
+  padding:5px 9px;border-radius:8px;
+  background:rgba(5,8,12,.74);border:1px solid var(--line);
+  backdrop-filter:blur(8px);font-family:var(--mono);
+}
+.chip u{text-decoration:none;font-size:8.5px;letter-spacing:.11em;color:var(--faint)}
+.chip b{font-size:12px;font-weight:700;color:var(--ink)}
+.chip.hot b{color:var(--warn)} .chip.crit b{color:var(--bad)}
+.chip sup{font-size:7px;color:var(--info);letter-spacing:.08em;margin-left:1px;opacity:.85}
+
+/* ---------- thermal card (straddles both feeds) ---------- */
+#therm{
+  position:absolute;z-index:8;
+  left:calc(55.4% - 118px); bottom:18px; width:236px;
+  border:1px solid var(--line2);border-radius:13px;padding:9px 9px 7px;
+  background:rgba(7,11,16,.88);backdrop-filter:blur(16px);
+  box-shadow:0 22px 56px rgba(0,0,0,.66);
+}
+#therm h4{
+  font:700 9.5px/1 var(--mono);letter-spacing:.16em;color:var(--dim);
+  display:flex;align-items:center;gap:7px;margin-bottom:7px;
+}
+#therm h4 span{flex:1;height:1px;background:var(--line)}
+.tcan{position:relative;border-radius:8px;overflow:hidden;background:#04070a;border:1px solid var(--line)}
+#tcanvas{display:block;width:100%;height:158px;image-rendering:auto}
+.tcross{position:absolute;inset:0;pointer-events:none;
+  background:
+    linear-gradient(to right,transparent calc(50% - .5px),rgba(255,255,255,.34) calc(50% - .5px) calc(50% + .5px),transparent calc(50% + .5px)),
+    linear-gradient(to bottom,transparent calc(50% - .5px),rgba(255,255,255,.34) calc(50% - .5px) calc(50% + .5px),transparent calc(50% + .5px));
+  mask:radial-gradient(circle at 50% 50%,#000 0 15px,transparent 16px)}
+.thot{position:absolute;width:15px;height:15px;margin:-7.5px 0 0 -7.5px;border:1.5px solid #fff;border-radius:50%;
+  box-shadow:0 0 8px rgba(255,255,255,.75);pointer-events:none;transition:left .25s,top .25s}
+.tbar{height:7px;border-radius:4px;margin-top:7px;border:1px solid var(--line);
+  background:linear-gradient(90deg,#000023,#2b0a5e,#8a1336,#e8561a,#ffc21e,#fff8d6)}
+.tfoot{display:flex;justify-content:space-between;margin-top:5px;
+  font:600 9.5px/1 var(--mono);color:var(--dim)}
+.tfoot b{color:var(--ink)}
+.tfoot .ctr{color:var(--warn)}
+
+/* ---------- right rail ---------- */
+.rail{display:flex;flex-direction:column;gap:12px;overflow:auto;min-height:0;padding-right:2px}
+.rail::-webkit-scrollbar{width:5px}
+.rail::-webkit-scrollbar-thumb{background:var(--line2);border-radius:3px}
+.card{border:1px solid var(--line);border-radius:var(--r);background:var(--panel);padding:13px}
+.card h3{font:700 9.5px/1 var(--mono);letter-spacing:.16em;color:var(--faint);
+  display:flex;align-items:center;gap:8px;margin-bottom:11px}
+.card h3 span{flex:1;height:1px;background:var(--line)}
+
+#banner{border-radius:var(--r);padding:14px;border:1px solid var(--line2);
+  background:linear-gradient(135deg,rgba(45,224,192,.10),rgba(90,169,255,.05))}
+#bState{font:800 24px/1 var(--mono);letter-spacing:.09em}
+#bWhy{font-size:11px;color:var(--dim);margin-top:5px;line-height:1.45}
+.s-IDLE #bState,.s-ACTIVE #bState{color:var(--ok)}
+.s-DEGRADED #bState{color:var(--warn)}
+.s-SAFESTOP #bState,.s-ESTOP #bState,.s-NOLINK #bState{color:var(--bad)}
+.s-SAFESTOP,.s-ESTOP,.s-NOLINK{background:linear-gradient(135deg,rgba(255,77,94,.13),rgba(255,77,94,.03));
+  border-color:rgba(255,77,94,.3)}
+#homebar{height:3px;border-radius:2px;background:rgba(255,255,255,.1);margin-top:11px;overflow:hidden;display:none}
+#homefill{display:block;height:100%;width:0;background:var(--ok);transition:width .35s}
+
+button{
+  width:100%;padding:12px;border-radius:10px;cursor:pointer;
+  font:700 11px/1 var(--mono);letter-spacing:.13em;
+  border:1px solid var(--line2);background:var(--panel2);color:var(--ink);
+  transition:.14s;
+}
+button:hover{border-color:var(--ok);color:var(--ok);background:rgba(45,224,192,.09)}
+button:active{transform:translateY(1px)}
+#estop{background:linear-gradient(135deg,#ff4d5e,#c81f38);border-color:#ff6b7a;color:#fff;
+  box-shadow:0 8px 26px rgba(255,77,94,.3);margin-bottom:9px}
+#estop:hover{filter:brightness(1.12);color:#fff}
+#estop.latched{background:linear-gradient(135deg,#ffb020,#e07800);border-color:#ffc860;color:#20140a}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+
+/* pan-tilt pad */
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.pad button{padding:11px 0;font-size:13px;letter-spacing:0}
+.pad .sp{visibility:hidden}
+.pt{display:flex;justify-content:space-between;margin-top:9px;
+  font:600 10px/1 var(--mono);color:var(--dim)}
+.pt b{color:var(--ok)}
+
+/* audio */
+.audio-row{display:flex;gap:8px;align-items:center}
+.audio-row button{flex:1}
+button.live{border-color:var(--ok);color:var(--ok);background:rgba(45,224,192,.12)}
+button.talk{border-color:var(--warn);color:var(--warn);background:rgba(255,176,32,.12)}
+.meter{height:24px;border-radius:7px;border:1px solid var(--line);margin-top:9px;
+  display:flex;align-items:flex-end;gap:2px;padding:4px;background:rgba(0,0,0,.34);overflow:hidden}
+.meter i{flex:1;background:linear-gradient(180deg,var(--ok),rgba(45,224,192,.25));
+  border-radius:1px;height:8%;transition:height .11s}
+.vol{display:flex;align-items:center;gap:9px;margin-top:9px;
+  font:600 9.5px/1 var(--mono);color:var(--faint)}
+.vol input{flex:1;accent-color:var(--ok)}
+.note{font-size:9.5px;color:var(--faint);margin-top:8px;line-height:1.5;letter-spacing:.02em}
+
+/* map */
+#mapc{width:100%;height:auto;border-radius:9px;border:1px solid var(--line);background:rgba(0,0,0,.34);display:block}
+.mrow{display:flex;justify-content:space-between;margin-top:9px;
+  font:600 10px/1 var(--mono);color:var(--dim)}
+.mrow b{color:var(--ok);font-size:12px}
+
+@media (max-width:1180px){
+  .wrap{grid-template-columns:1fr;grid-template-rows:1fr auto;overflow:auto}
+  .stage{min-height:56vh}
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <div class="mark">S</div>
+    <div><b>SAHARA 2.0</b><s>GROUND CONTROL</s></div>
+  </div>
+  <div class="pills">
+    <span class="pill" id="pEsp"><i></i>MOTORS</span>
+    <span class="pill" id="pCam"><i></i>YOLO</span>
+    <span class="pill" id="pDown"><i></i>NORMAL</span>
+    <span class="pill" id="pTh"><i></i>THERMAL</span>
+    <span class="pill" id="pSv"><i></i>PAN-TILT</span>
+    <span class="pill" id="pPad"><i></i>KEYBOARD</span>
+    <span class="pill" id="pLink"><i></i>LINK</span>
+    <button id="bOut" class="out" title="Sign out">SIGN OUT</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <div class="stage">
+
+    <!-- LEFT : YOLO -->
+    <div class="feed">
+      <img id="camFront" src="/stream/front" alt="yolo camera">
+      <div class="scan"></div><div class="vig"></div>
+      <div class="tag"><i class="led"></i>YOLO AI <em>&middot; VICTIM SEARCH</em></div>
+      <div class="hud">
+        <div class="chip"><u>DETECTIONS</u><b id="cDet">0</b></div>
+        <div class="chip"><u>FRONT</u><b id="hF">--</b></div>
+        <div class="chip"><u>LEFT</u><b id="hL">--</b></div>
+        <div class="chip"><u>RIGHT</u><b id="hR">--</b></div>
+        <div class="chip"><u>PITCH</u><b id="hP">--</b></div>
+        <div class="chip"><u>ROLL</u><b id="hRo">--</b></div>
+        <div class="chip"><u>HDG (EST)</u><b id="hH">--</b></div>
+        <div class="chip"><u>MQ5 LPG</u><b id="hG5">--</b></div>
+        <div class="chip"><u>MQ6 LPG</u><b id="hG6">--</b></div>
+        <div class="chip"><u>MQ7 CO</u><b id="hG7">--</b></div>
+        <div class="chip"><u>MQ135 AIR</u><b id="hG135">--</b></div>
+        <div class="chip"><u>TEMP</u><b id="hT">--</b></div>
+        <div class="chip"><u>PRESSURE</u><b id="hPr">--</b></div>
+        <div class="chip"><u>ALTITUDE</u><b id="hAlt">--</b></div>
+        <div class="chip"><u>DRIVE</u><b id="hD">0 / 0</b></div>
+      </div>
+    </div>
+
+    <!-- RIGHT : normal camera -->
+    <div class="feed">
+      <img id="camDown" src="/stream/down" alt="normal camera">
+      <div class="scan"></div><div class="vig"></div>
+      <div class="tag"><i class="led"></i>NORMAL CAMERA <em>&middot; PATH</em></div>
+    </div>
+
+    <!-- thermal, straddling the two -->
+    <div id="therm" style="display:none">
+      <h4>AMG8833 THERMAL<span></span><em id="tfps">8&times;8</em></h4>
+      <div class="tcan">
+        <canvas id="tcanvas" width="256" height="256"></canvas>
+        <div class="tcross"></div>
+        <div class="thot" id="thot" style="left:50%;top:50%"></div>
+      </div>
+      <div class="tbar"></div>
+      <div class="tfoot">
+        <span>MIN <b id="tmin">--</b></span>
+        <span class="ctr">CTR <b id="tctr">--</b></span>
+        <span>MAX <b id="tmax">--</b></span>
+      </div>
+    </div>
+  </div>
+
+  <!-- RIGHT RAIL -->
+  <div class="rail">
+    <div id="banner" class="s-NOLINK">
+      <div id="bState">CONNECTING</div>
+      <div id="bWhy">waiting for telemetry</div>
+      <div id="homebar"><i id="homefill"></i></div>
+    </div>
+
+    <div class="card">
+      <h3>COMMAND<span></span></h3>
+      <button id="estop">EMERGENCY STOP</button>
+      <div class="two">
+        <button id="bHome">RETURN HOME</button>
+        <button id="bReset">RESET MAP</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>CAMERA AIM<span></span></h3>
+      <div class="pad">
+        <div class="sp"></div><button data-dp="0" data-dt="6">&#9650;</button><div class="sp"></div>
+        <button data-dp="-6" data-dt="0">&#9664;</button>
+        <button id="camC">&#9679;</button>
+        <button data-dp="6" data-dt="0">&#9654;</button>
+        <div class="sp"></div><button data-dp="0" data-dt="-6">&#9660;</button><div class="sp"></div>
+      </div>
+      <div class="pt"><span>PAN <b id="vPan">0</b>&deg;</span><span>TILT <b id="vTilt">0</b>&deg;</span></div>
+    </div>
+
+    <div class="card">
+      <h3>AUDIO LINK<span></span></h3>
+      <div class="audio-row">
+        <button id="bMic">&#127908; LISTEN</button>
+        <button id="bSpk">&#128266; TALK</button>
+      </div>
+      <div class="meter" id="meter"></div>
+      <div class="vol"><span>VOL</span><input type="range" id="vol" min="0" max="100" value="70"><span id="volv">70</span></div>
+      <div class="note">Two-way audio is not implemented &mdash; the USB sound card is not fitted yet, so these buttons do nothing.</div>
+    </div>
+
+    <div class="card">
+      <h3>MAP &middot; ESTIMATED<span></span></h3>
+      <canvas id="mapc" width="330" height="330"></canvas>
+      <div class="mrow"><span>TRAVELLED <b id="mDist">0.0</b>m</span><span>FROM START <b id="mHome">0.0</b>m</span></div>
+      <div class="note">Estimated from the commanded wheel speed and turn &mdash; there is no gyro or encoder yet, so it drifts and is not a measured position. The robot retraces it by itself if the operator link stays quiet for 6&nbsp;seconds.</div>
+    </div>
+  </div>
+</div>
+
+<script>
+"use strict";
+const $ = function(id){ return document.getElementById(id); };
+
+/* ============================================================
+   THERMAL - 8x8 upscaled with bicubic-ish smoothing.
+   The raw grid is far too blocky to read; interpolating it and
+   running an ironbow ramp over it is what makes it legible.
+   ============================================================ */
+const TC = $("tcanvas"), TX = TC.getContext("2d");
+const TW = TC.width, TH = TC.height;
+const timg = TX.createImageData(TW, TH);
+
+/* ironbow-style ramp, 0..1 */
+function ramp(t){
+  t = t < 0 ? 0 : t > 1 ? 1 : t;
+  const stops = [
+    [0.00,   0,   0,  28],
+    [0.18,  43,  10,  94],
+    [0.38, 138,  19,  54],
+    [0.58, 232,  86,  26],
+    [0.78, 255, 194,  30],
+    [1.00, 255, 248, 214]
+  ];
+  for (let i = 1; i < stops.length; i++){
+    if (t <= stops[i][0]){
+      const a = stops[i-1], b = stops[i];
+      const k = (t - a[0]) / (b[0] - a[0]);
+      return [ a[1]+(b[1]-a[1])*k, a[2]+(b[2]-a[2])*k, a[3]+(b[3]-a[3])*k ];
+    }
+  }
+  return [255,248,214];
+}
+function smooth(x){ return x*x*(3-2*x); }        /* smoothstep */
+
+let tgrid = null, tsmoothed = null;
+
+function drawThermal(g){
+  /* keep a running average so the picture does not flicker */
+  if (!tsmoothed || tsmoothed.length !== 64) tsmoothed = g.slice();
+  else for (let i = 0; i < 64; i++) tsmoothed[i] = tsmoothed[i]*0.55 + g[i]*0.45;
+  const s = tsmoothed;
+
+  let lo = Infinity, hi = -Infinity;
+  for (let i = 0; i < 64; i++){ if (s[i] < lo) lo = s[i]; if (s[i] > hi) hi = s[i]; }
+  /* a floor on the span stops noise from being stretched to full scale */
+  if (hi - lo < 2.5) hi = lo + 2.5;
+  const span = hi - lo;
+
+  let hotI = 0, hotV = -Infinity;
+  for (let i = 0; i < 64; i++) if (s[i] > hotV){ hotV = s[i]; hotI = i; }
+
+  const d = timg.data;
+  for (let y = 0; y < TH; y++){
+    const gy = (y / (TH - 1)) * 7;
+    const y0 = Math.min(6, Math.floor(gy)), fy = smooth(gy - y0);
+    for (let x = 0; x < TW; x++){
+      const gx = (x / (TW - 1)) * 7;
+      const x0 = Math.min(6, Math.floor(gx)), fx = smooth(gx - x0);
+      const a = s[y0*8 + x0],     b = s[y0*8 + x0 + 1];
+      const c = s[(y0+1)*8 + x0], e = s[(y0+1)*8 + x0 + 1];
+      const v = (a + (b-a)*fx) * (1-fy) + (c + (e-c)*fx) * fy;
+      const col = ramp((v - lo) / span);
+      const p = (y*TW + x) * 4;
+      d[p] = col[0]; d[p+1] = col[1]; d[p+2] = col[2]; d[p+3] = 255;
+    }
+  }
+  TX.putImageData(timg, 0, 0);
+
+  const hx = ((hotI % 8) / 7) * 100, hy = (Math.floor(hotI / 8) / 7) * 100;
+  $("thot").style.left = hx + "%";
+  $("thot").style.top  = hy + "%";
+  $("tmin").textContent = lo.toFixed(1) + "\u00B0";
+  $("tmax").textContent = hi.toFixed(1) + "\u00B0";
+  const ctr = (s[27] + s[28] + s[35] + s[36]) / 4;
+  $("tctr").textContent = ctr.toFixed(1) + "\u00B0";
+}
+
+function altFrom(hPa){ return 44330 * (1 - Math.pow(hPa/1013.25, 0.1903)); }
+
+/* ============================================================
+   WEBSOCKET
+   ============================================================ */
+const WHY = {
+  IDLE:"holding",
+  ACTIVE:"driving",
+  DEGRADED:"running, a sensor is unhappy",
+  SAFESTOP:"motors cut - link loss",
+  ESTOP:"emergency stop latched",
+  NOLINK:"no telemetry from the robot"
+};
+let ws = null, latest = {}, estop = false;
+
+function setPill(el, state){
+  el.className = "pill" + (state ? " " + state : "");
+}
+
+function connect(){
+  ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws");
+  ws.onopen = function(){ setPill($("pLink"), "on"); };
+  ws.onclose = function(){
+    setPill($("pLink"), "er");
+    /* refused because the session ended? then go to the login page instead of retrying forever */
+    fetch("/api/me", { cache: "no-store" }).then(function(r){
+      if (r.status === 401) location.href = "/login"; else setTimeout(connect, 1200);
+    }).catch(function(){ setTimeout(connect, 1200); });
+  };
+  ws.onmessage = function(ev){ latest = JSON.parse(ev.data); render(latest); };
+}
+
+/* show a chip only when the robot actually sent that value - nothing is made up */
+function num(v){ return typeof v === "number" && isFinite(v); }
+function show(id, on){ $(id).parentElement.style.display = on ? "" : "none"; }
+
+function render(d){
+  const st = d.state || "NOLINK";
+  $("banner").className = "s-" + st;
+  $("bState").textContent = st;
+  $("bWhy").textContent = WHY[st] || "";
+
+  setPill($("pEsp"),  d.motorsOk ? "on" : "er");
+  setPill($("pCam"),  d.camOk ? "on" : "er");
+  setPill($("pDown"), d.downOk ? "on" : "er");
+  setPill($("pTh"),   d.thermOk ? "on" : "wr");
+  setPill($("pSv"),   d.servoOk ? "on" : "wr");
+  $("pCam").lastChild.textContent  = "YOLO " + (d.camFps || 0);
+  $("pDown").lastChild.textContent = "NORMAL " + (d.downFps || 0);
+  $("pTh").lastChild.textContent   = d.thermOk ? "THERMAL" : "THERMAL OFF";
+
+  const hasSonar = num(d.sonarF) || num(d.sonarL) || num(d.sonarR);
+  ["hF","hL","hR"].forEach(function(id){ show(id, hasSonar); });
+  if (num(d.sonarF)) put("hF", d.sonarF + "cm", d.sonarF < 30, d.sonarF < 15);
+  if (num(d.sonarL)) put("hL", d.sonarL + "cm", d.sonarL < 30, d.sonarL < 15);
+  if (num(d.sonarR)) put("hR", d.sonarR + "cm", d.sonarR < 30, d.sonarR < 15);
+
+  show("hP",  num(d.pitch)); show("hRo", num(d.roll));
+  if (num(d.pitch)) $("hP").textContent  = d.pitch.toFixed(1) + "\u00B0";
+  if (num(d.roll))  $("hRo").textContent = d.roll.toFixed(1) + "\u00B0";
+  $("hH").textContent = (num(d.heading) ? d.heading : 0) + "\u00B0";
+
+  [["hG5","mq5",40,70],["hG6","mq6",40,70],["hG7","mq7",30,60],["hG135","mq135",40,70]].forEach(function(g){
+    show(g[0], num(d[g[1]]));
+    if (num(d[g[1]])) put(g[0], d[g[1]], d[g[1]] > g[2], d[g[1]] > g[3]);
+  });
+
+  show("hT", num(d.tempC)); show("hPr", num(d.hPa)); show("hAlt", num(d.hPa));
+  if (num(d.tempC)) $("hT").textContent = d.tempC.toFixed(1) + "\u00B0C";
+  if (num(d.hPa)){
+    $("hPr").textContent  = d.hPa.toFixed(1);
+    $("hAlt").textContent = altFrom(d.hPa).toFixed(0) + "m";
+  }
+
+  $("cDet").textContent = d.people || 0;
+  $("hD").textContent   = (d.cmdL || 0) + " / " + (d.cmdR || 0);
+
+  $("vPan").textContent  = d.pan || 0;
+  $("vTilt").textContent = d.tilt || 0;
+
+  if (d.homing){
+    $("homebar").style.display = "block";
+    $("homefill").style.width = (d.homePct || 0) + "%";
+  } else {
+    $("homebar").style.display = "none";
+  }
+
+  estop = (st === "ESTOP");
+  $("estop").classList.toggle("latched", estop);
+  $("estop").textContent = estop ? "RELEASE E-STOP" : "EMERGENCY STOP";
+
+  if (d.thermal && d.thermal.length === 64){ tgrid = d.thermal; $("therm").style.display = ""; }
+  else { tgrid = null; $("therm").style.display = "none"; }
+  if (d.map) drawMap(d.map);
+}
+
+function put(id, val, warn, crit){
+  const el = $(id);
+  el.textContent = val;
+  const chip = el.parentElement;
+  chip.classList.toggle("hot", !!warn && !crit);
+  chip.classList.toggle("crit", !!crit);
+}
+
+/* ============================================================
+   MAP
+   ============================================================ */
+const MC = $("mapc"), MX = MC.getContext("2d");
+function drawMap(m){
+  const W = MC.width, H = MC.height;
+  MX.clearRect(0, 0, W, H);
+  MX.strokeStyle = "rgba(255,255,255,.055)"; MX.lineWidth = 1;
+  for (let i = 0; i <= 10; i++){
+    const p = i * W / 10;
+    MX.beginPath(); MX.moveTo(p, 0); MX.lineTo(p, H); MX.stroke();
+    MX.beginPath(); MX.moveTo(0, p); MX.lineTo(W, p); MX.stroke();
+  }
+  const pts = m.trail || [];
+  let sc = 26;
+  if (pts.length > 1){
+    let mx = 1;
+    for (const p of pts){ mx = Math.max(mx, Math.abs(p[0]), Math.abs(p[1])); }
+    sc = Math.min(52, (W * 0.40) / mx);
+  }
+  const cx = W/2, cy = H/2;
+  const X = function(v){ return cx + v*sc; };
+  const Y = function(v){ return cy - v*sc; };
+
+  if (pts.length > 1){
+    MX.strokeStyle = "rgba(45,224,192,.85)"; MX.lineWidth = 2.2;
+    MX.lineJoin = "round"; MX.shadowColor = "rgba(45,224,192,.6)"; MX.shadowBlur = 9;
+    MX.beginPath(); MX.moveTo(X(pts[0][0]), Y(pts[0][1]));
+    for (const p of pts) MX.lineTo(X(p[0]), Y(p[1]));
+    MX.stroke(); MX.shadowBlur = 0;
+  }
+  MX.fillStyle = "#ffb020";
+  MX.beginPath(); MX.arc(cx, cy, 5, 0, 7); MX.fill();
+  MX.font = "600 10px ui-monospace,monospace"; MX.fillText("ENTRY", cx + 9, cy + 4);
+
+  const hx = X(m.x || 0), hy = Y(m.y || 0), a = ((m.hdg || 0) * Math.PI) / 180;
+  MX.save(); MX.translate(hx, hy); MX.rotate(a);
+  MX.fillStyle = "#2de0c0"; MX.shadowColor = "#2de0c0"; MX.shadowBlur = 12;
+  MX.beginPath(); MX.moveTo(0, -10); MX.lineTo(7, 8); MX.lineTo(0, 4); MX.lineTo(-7, 8);
+  MX.closePath(); MX.fill(); MX.restore();
+
+  $("mDist").textContent = (m.dist || 0).toFixed(1);
+  $("mHome").textContent = (m.home || 0).toFixed(1);
+}
+
+/* ============================================================
+   DRIVE - keyboard
+   ============================================================ */
+const keys = {};
+let padOn = false;
+addEventListener("keydown", function(e){
+  const k = e.key.toLowerCase();
+  if ("wasd ".indexOf(k) >= 0){ keys[k] = true; padOn = true; e.preventDefault(); }
+  if (k === " ") send({ t: "estop", on: true });
+});
+addEventListener("keyup", function(e){ keys[e.key.toLowerCase()] = false; });
+addEventListener("blur", function(){ for (const k in keys) keys[k] = false; });
+
+function send(o){ if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); }
+
+setInterval(function(){
+  setPill($("pPad"), padOn ? "on" : "wr");
+  let fwd = 0, turn = 0;
+  if (keys.w) fwd += 1;
+  if (keys.s) fwd -= 1;
+  if (keys.a) turn -= 1;
+  if (keys.d) turn += 1;
+  const S = 210;
+  let l = (fwd + turn) * S, r = (fwd - turn) * S;
+  l = Math.max(-255, Math.min(255, l));
+  r = Math.max(-255, Math.min(255, r));
+  send({ t: "drive", l: Math.round(l), r: Math.round(r) });
+}, 60);
+
+/* ============================================================
+   BUTTONS
+   ============================================================ */
+$("estop").onclick  = function(){ send({ t: "estop", on: !estop }); };
+$("bHome").onclick  = function(){ send({ t: "gohome" }); };
+$("bReset").onclick = function(){ send({ t: "resetmap" }); };
+$("camC").onclick   = function(){ send({ t: "camcenter" }); };
+$("bOut").onclick   = function(){
+  send({ t: "drive", l: 0, r: 0 });
+  fetch("/logout", { method: "POST" }).finally(function(){ location.href = "/login"; });
+};
+document.querySelectorAll(".pad button[data-dp]").forEach(function(b){
+  b.onclick = function(){
+    send({ t: "camnudge", dp: +b.dataset.dp, dt: +b.dataset.dt });
+  };
+});
+
+/* ---- audio stubs ---- */
+const meter = $("meter");
+for (let i = 0; i < 22; i++) meter.appendChild(document.createElement("i"));
+const bars = meter.querySelectorAll("i");
+let micOn = false, spkOn = false;
+$("bMic").onclick = function(){
+  micOn = !micOn;
+  this.classList.toggle("live", micOn);
+  this.innerHTML = micOn ? "\u{1F3A4} LISTENING" : "\u{1F3A4} LISTEN";
+};
+$("bSpk").onclick = function(){
+  spkOn = !spkOn;
+  this.classList.toggle("talk", spkOn);
+  this.innerHTML = spkOn ? "\u{1F50A} ON AIR" : "\u{1F50A} TALK";
+};
+$("vol").oninput = function(){ $("volv").textContent = this.value; };
+bars.forEach(function(b){ b.style.height = "8%"; });   /* no audio hardware: static idle bars */
+
+/* ============================================================
+   TICK
+   ============================================================ */
+setInterval(function(){
+  if (tgrid && tgrid.length === 64) drawThermal(tgrid);
+}, 200);
+
+drawMap({ trail: [], x: 0, y: 0, hdg: 0, dist: 0, home: 0 });
+connect();
+</script>
+</body>
+</html>

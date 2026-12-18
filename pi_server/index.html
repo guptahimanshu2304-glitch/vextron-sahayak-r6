@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>SAHARA 2.0 | Into the Rubble</title>
+<meta name="description" content="A teleoperated six-wheel ground robot that goes where rescuers cannot.">
+<style>
+:root{
+  --txt:#ffffff;
+  --muted:rgba(255,255,255,.66);
+  --glass:rgba(255,255,255,.05);
+  --gedge:rgba(255,255,255,.12);
+  --accent:#ffd166;
+  --ink:#140d02;
+  /* dynamic background - RECON */
+  --b-in:#0c5f7a; --b-mid:#062f42; --b-out:#01090f;
+  --glow:rgba(84,200,255,.20);
+}
+body.rescue{
+  --b-in:#8a3a12; --b-mid:#4a1a08; --b-out:#120502;
+  --glow:rgba(255,140,60,.22);
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%}
+body{
+  background:radial-gradient(circle at 50% 46%,
+    var(--b-in) 0%, var(--b-mid) 48%, var(--b-out) 100%);
+  color:var(--txt);
+  font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  overflow:hidden;
+  transition:background 1.2s cubic-bezier(.4,0,.2,1);
+}
+
+/* ================= dust ================= */
+#dust{position:fixed;inset:0;pointer-events:none;z-index:0;overflow:hidden}
+.mote{position:absolute;border-radius:50%;background:#fff;pointer-events:none}
+@keyframes rise{
+  0%{transform:translateY(0) translateX(0) scale(1);opacity:0}
+  12%{opacity:.45}
+  88%{opacity:.35}
+  100%{transform:translateY(-112vh) translateX(40px) scale(.6);opacity:0}
+}
+
+/* ================= header ================= */
+.header{
+  position:fixed;top:0;left:0;width:100%;z-index:100;
+  display:flex;justify-content:space-between;align-items:center;
+  padding:1.6rem 4%;
+}
+.logo{display:flex;align-items:center;gap:.7rem;font-weight:700;
+  font-size:1.05rem;letter-spacing:4px}
+.logo .m{width:34px;height:34px;border-radius:10px;flex:none;
+  background:linear-gradient(135deg,var(--accent),#ff7a45);
+  display:grid;place-items:center;color:var(--ink);font-weight:900;
+  box-shadow:0 0 24px rgba(255,209,102,.45)}
+.nav{
+  display:flex;gap:.4rem;padding:.35rem;border-radius:100px;
+  background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.18);
+  box-shadow:0 8px 32px rgba(0,0,0,.25),inset 0 0 0 1px rgba(255,255,255,.08);
+  backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
+}
+.nav a{
+  color:var(--muted);text-decoration:none;font-size:.72rem;letter-spacing:1.6px;
+  padding:.55rem 1.15rem;border-radius:100px;transition:.3s;
+}
+.nav a:hover,.nav a.active{background:var(--accent);color:var(--ink)}
+.ghost{
+  background:rgba(0,0,0,.45);color:#fff;border:1px solid rgba(255,255,255,.12);
+  padding:.85rem 1.7rem;border-radius:100px;font-family:inherit;
+  font-size:.72rem;letter-spacing:2px;cursor:pointer;transition:.3s;
+}
+.ghost:hover{background:rgba(0,0,0,.7);transform:translateY(-2px)}
+
+/* ================= hero ================= */
+.hero{height:100vh;display:flex;align-items:center;padding:0 4%;padding-top:4rem}
+.content{position:relative;width:100%;height:100%;
+  display:flex;justify-content:space-between;align-items:stretch}
+
+.left{display:flex;flex-direction:column;height:100%;padding:6.5rem 0 3rem;
+  gap:1.6rem;z-index:100;max-width:520px}
+h1{
+  font-size:clamp(3.4rem,7.4vw,7.4rem);line-height:.86;font-weight:800;
+  letter-spacing:-2px;
+}
+h1 .thin{font-weight:200;opacity:.62}
+h1 .grad{
+  background:linear-gradient(100deg,var(--accent),#ff7a45 70%);
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+}
+.desc{color:var(--muted);font-size:.92rem;line-height:1.85;max-width:430px}
+.cta{display:flex;gap:1rem;align-items:center;flex-wrap:wrap}
+.primary{
+  display:flex;align-items:center;gap:1.3rem;cursor:pointer;
+  background:rgba(0,0,0,.5);color:#fff;border:1px solid rgba(255,255,255,.12);
+  padding:.4rem .4rem .4rem 1.6rem;border-radius:100px;
+  font-family:inherit;font-weight:700;font-size:.78rem;letter-spacing:2px;
+  transition:.3s;text-decoration:none;
+}
+.primary:hover{background:rgba(0,0,0,.72);transform:translateY(-3px)}
+.primary .pi{
+  width:38px;height:38px;border-radius:50%;display:grid;place-items:center;
+  background:var(--accent);color:var(--ink);font-size:1.15rem;font-weight:900;
+  transition:transform .4s cubic-bezier(.34,1.56,.64,1);
+}
+.primary:hover .pi{transform:rotate(90deg)}
+.stats{display:flex;gap:1.6rem;margin-top:auto;flex-wrap:wrap}
+.stat .n{font-size:1.45rem;font-weight:700;letter-spacing:-1px}
+.stat .l{font-size:.58rem;color:var(--muted);letter-spacing:2.2px;margin-top:3px}
+
+/* ================= debris ================= */
+.debrisL{position:absolute;inset:0;pointer-events:none;z-index:0;
+  transition:transform .1s ease-out}
+.debrisF{position:absolute;inset:0;pointer-events:none;z-index:110;
+  transition:transform .1s ease-out}
+.chunk{position:absolute;pointer-events:none;
+  filter:drop-shadow(0 10px 20px rgba(0,0,0,.45));
+  transition:opacity .4s}
+.chunk i{display:block;width:100%;height:100%;
+  background:linear-gradient(150deg,#8d9bab,#39434f);
+  border:1px solid rgba(255,255,255,.18);
+  clip-path:polygon(18% 4%,86% 0,100% 62%,66% 100%,8% 86%);}
+body.rescue .chunk i{background:linear-gradient(150deg,#b08a6a,#513828)}
+
+/* ================= 3D robot ================= */
+.center{
+  position:absolute;inset:0;display:grid;place-items:center;z-index:50;
+  pointer-events:none;perspective:1400px;perspective-origin:50% 44%;
+  opacity:0;animation:fade 1.6s ease-out .25s forwards;
+}
+@keyframes fade{to{opacity:1}}
+.halo{position:absolute;width:56vmin;height:56vmin;border-radius:50%;
+  background:radial-gradient(circle,var(--glow),transparent 66%);
+  filter:blur(18px);transition:background 1.2s}
+.bob{animation:bob 6.5s ease-in-out infinite;transform-style:preserve-3d}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-22px)}}
+.rig{transform-style:preserve-3d;will-change:transform}
+.bot{position:relative;width:340px;height:96px;transform-style:preserve-3d}
+.f{position:absolute;border:1px solid rgba(255,255,255,.2)}
+.top{width:340px;height:140px;transform:rotateX(90deg) translateZ(48px);
+  background:linear-gradient(140deg,#48607d,#1d2836);
+  box-shadow:inset 0 0 70px rgba(120,190,255,.2)}
+.btm{width:340px;height:140px;transform:rotateX(90deg) translateZ(-48px);
+  background:#080d13}
+.frt{width:340px;height:96px;transform:translateZ(70px);
+  background:linear-gradient(160deg,#3d5270,#18212e)}
+.bck{width:340px;height:96px;transform:translateZ(-70px) rotateY(180deg);
+  background:linear-gradient(160deg,#2a3b4f,#101720)}
+.lft{width:140px;height:96px;left:0;transform-origin:left;
+  transform:rotateY(-90deg);background:linear-gradient(160deg,#334760,#141d28)}
+.rgt{width:140px;height:96px;right:0;transform-origin:right;
+  transform:rotateY(90deg);background:linear-gradient(160deg,#334760,#141d28)}
+.wh{position:absolute;width:74px;height:74px;border-radius:50%;top:62px;
+  background:radial-gradient(circle at 34% 28%,#5b6d84,#0d131b 64%);
+  border:3px solid #070b10;transform-style:preserve-3d;
+  box-shadow:0 0 22px rgba(0,0,0,.8)}
+.wh:after{content:"";position:absolute;inset:19px;border-radius:50%;
+  background:radial-gradient(circle at 36% 30%,#93a9c4,#2c3949);
+  border:1px solid rgba(255,255,255,.16)}
+.mast{position:absolute;left:50%;top:-54px;width:52px;height:56px;
+  transform:translateX(-50%);border-radius:9px;
+  background:linear-gradient(160deg,#54708f,#1d2735);
+  border:1px solid rgba(255,255,255,.22);
+  box-shadow:0 10px 26px rgba(0,0,0,.6)}
+.eye{position:absolute;left:50%;top:15px;width:18px;height:18px;border-radius:50%;
+  transform:translateX(-50%);background:#63d6ff;
+  box-shadow:0 0 26px #63d6ff,inset 0 0 6px #fff;animation:blink 2.4s infinite}
+body.rescue .eye{background:#ff8b4a;box-shadow:0 0 26px #ff8b4a,inset 0 0 6px #fff}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.45}}
+.ant{position:absolute;left:50%;top:-104px;width:2px;height:52px;
+  transform:translateX(-50%);
+  background:linear-gradient(180deg,transparent,rgba(255,255,255,.55))}
+.ant:after{content:"";position:absolute;left:50%;top:-5px;width:7px;height:7px;
+  border-radius:50%;transform:translateX(-50%);background:var(--accent);
+  box-shadow:0 0 16px var(--accent);animation:blink 1.5s infinite}
+.sweep{position:absolute;left:50%;top:-24px;width:300px;height:300px;
+  transform:translate(-50%,0) rotateX(90deg);border-radius:50%;
+  background:conic-gradient(from 0deg,var(--glow),transparent 26%);
+  animation:sw 3.2s linear infinite;pointer-events:none}
+@keyframes sw{to{transform:translate(-50%,0) rotateX(90deg) rotate(360deg)}}
+
+/* ================= right ================= */
+.right{display:flex;flex-direction:column;justify-content:space-between;
+  align-items:flex-end;text-align:right;height:100%;padding:6.5rem 0 3rem;
+  z-index:100;width:400px;pointer-events:none}
+.modes{display:flex;flex-direction:column;gap:1.1rem;align-items:flex-end;
+  pointer-events:auto}
+.cards{display:flex;gap:.9rem}
+.card{
+  width:152px;padding:1rem;border-radius:22px;cursor:pointer;text-align:center;
+  background:var(--glass);border:1px solid var(--gedge);
+  backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+  transition:all .4s cubic-bezier(.175,.885,.32,1.275);
+}
+.card:hover{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.4)}
+.card.on{border-color:var(--accent);box-shadow:0 0 30px -8px var(--accent)}
+.card .ic{font-size:1.5rem;line-height:1;margin-bottom:.7rem;
+  transition:transform .5s cubic-bezier(.34,1.56,.64,1);display:block}
+.card:hover .ic{transform:translateY(-8px) scale(1.18)}
+.card .t{font-size:.72rem;font-weight:700;letter-spacing:1.4px}
+.card .s{font-size:.58rem;color:var(--muted);margin-top:4px;letter-spacing:1px}
+.side{font-size:clamp(2.2rem,4.6vw,4.2rem);line-height:.9;font-weight:800;
+  letter-spacing:-2px;text-align:right}
+.side .thin{font-weight:200;opacity:.6}
+
+/* ================= responsive ================= */
+@media(max-width:1180px){
+  body{overflow-y:auto}
+  .hero{height:auto;min-height:100vh;padding-top:7rem;padding-bottom:3rem}
+  .content{flex-direction:column;gap:2.5rem;height:auto;align-items:center;
+    text-align:center}
+  .left{padding:0;align-items:center;text-align:center;max-width:100%}
+  .desc{text-align:center}
+  .center{position:relative;inset:auto;height:330px;width:100%;order:-1}
+  .right{width:100%;align-items:center;text-align:center;padding:0}
+  .side{text-align:center}
+  .stats{justify-content:center}
+  .bot{zoom:.7}
+}
+</style>
+</head>
+<body>
+
+<div id="dust"></div>
+
+<header class="header">
+  <div class="logo"><div class="m">S</div><span>SAHARA 2.0</span></div>
+  <nav class="nav">
+    <a href="#" class="active">Mission</a>
+    <a href="#">Sensors</a>
+    <a href="#">Vision</a>
+    <a href="#">Safety</a>
+  </nav>
+  <button class="ghost" onclick="location.href='/dash'">CONTROL</button>
+</header>
+
+<main class="hero">
+  <div class="content">
+
+    <div class="debrisL" id="debrisL"></div>
+
+    <div class="left">
+      <h1><span class="thin">Into the</span><br><span class="grad">Rubble</span></h1>
+      <p class="desc">
+        A teleoperated six-wheel ground robot that goes where rescuers
+        cannot. Nine sensors, thermal and visual search, and a failsafe
+        that stops the machine the moment the link goes quiet.
+      </p>
+      <div class="cta">
+        <a class="primary" href="/dash">OPEN CONTROL<span class="pi">&rarr;</span></a>
+      </div>
+      <div class="stats">
+        <div class="stat"><div class="n">9</div><div class="l">SENSORS</div></div>
+        <div class="stat"><div class="n">92%</div><div class="l">DETECTION</div></div>
+        <div class="stat"><div class="n">13</div><div class="l">FPS ON-BOARD</div></div>
+        <div class="stat"><div class="n">500ms</div><div class="l">FAILSAFE</div></div>
+      </div>
+    </div>
+
+    <div class="center" id="center">
+      <div class="halo"></div>
+      <div class="bob">
+        <div class="rig" id="rig">
+          <div class="bot" id="bot">
+            <div class="f top"></div><div class="f btm"></div>
+            <div class="f frt"></div><div class="f bck"></div>
+            <div class="f lft"></div><div class="f rgt"></div>
+            <div class="mast"><div class="eye"></div></div>
+            <div class="ant"></div>
+            <div class="sweep"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="debrisF" id="debrisF"></div>
+
+    <div class="right">
+      <div class="modes">
+        <div class="cards">
+          <div class="card on" data-mode="recon">
+            <span class="ic">&#128269;</span>
+            <div class="t">RECON</div>
+            <div class="s">MAP &amp; SEARCH</div>
+          </div>
+          <div class="card" data-mode="rescue">
+            <span class="ic">&#128293;</span>
+            <div class="t">RESCUE</div>
+            <div class="s">GAS &amp; THERMAL</div>
+          </div>
+        </div>
+      </div>
+      <h2 class="side"><span class="thin">Built to</span><br>Survive</h2>
+    </div>
+
+  </div>
+</main>
+
+<script>
+/* ---------------- wheels ---------------- */
+(function(){
+  const bot=document.getElementById("bot");
+  [-118,0,118].forEach(x=>{
+    [-1,1].forEach(s=>{
+      const w=document.createElement("div");
+      w.className="wh";
+      w.style.left=(170+x-37)+"px";
+      w.style.transform=`translateZ(${s*72}px)`;
+      bot.appendChild(w);
+    });
+  });
+})();
+
+/* ---------------- debris field ---------------- */
+const FG=document.getElementById("debrisF"), BG=document.getElementById("debrisL");
+const chunks=[];
+function spawn(parent,n,min,max,op){
+  for(let i=0;i<n;i++){
+    const d=document.createElement("div");
+    d.className="chunk";
+    const s=min+Math.random()*(max-min);
+    d.style.width=d.style.height=s+"px";
+    d.style.left=(Math.random()*92+4)+"%";
+    d.style.top=(Math.random()*86+7)+"%";
+    d.style.opacity=op;
+    d.innerHTML="<i></i>";
+    parent.appendChild(d);
+    chunks.push({el:d,rx:0,ry:0,bx:0,by:0,ang:Math.random()*360,
+                 dur:4+Math.random()*7,ph:Math.random()*6});
+  }
+}
+spawn(BG,7,34,70,.55);
+spawn(FG,9,56,120,1);
+
+/* ---------------- pointer ---------------- */
+let mouse={x:0,y:0,px:-9999,py:-9999}, cur={x:0,y:0};
+addEventListener("mousemove",e=>{
+  mouse.x=e.clientX/innerWidth-.5;
+  mouse.y=e.clientY/innerHeight-.5;
+  mouse.px=e.clientX; mouse.py=e.clientY;
+});
+
+/* ---------------- loop ---------------- */
+let spin=0, switching=false;
+const rig=document.getElementById("rig");
+
+function frame(){
+  const t=Date.now()*0.001;
+  cur.x+=(mouse.x-cur.x)*0.05;
+  cur.y+=(mouse.y-cur.y)*0.05;
+
+  rig.style.transform =
+    `rotateX(${-12 - cur.y*20}deg) rotateY(${-22 + cur.x*46 + spin}deg)`;
+
+  FG.style.transform=`translate(${cur.x*60}px,${cur.y*60}px)`;
+  BG.style.transform=`translate(${cur.x*-30}px,${cur.y*-30}px)`;
+
+  if(!switching){
+    chunks.forEach((c,i)=>{
+      const r=c.el.getBoundingClientRect();
+      const cxx=r.left+r.width/2, cyy=r.top+r.height/2;
+      const dx=mouse.px-cxx, dy=mouse.py-cyy;
+      const dist=Math.sqrt(dx*dx+dy*dy)||1;
+      let tx=0,ty=0,mult=1;
+      if(dist<380){
+        const f=(380-dist)/380;
+        tx=(dx/dist)*f*-88; ty=(dy/dist)*f*-88; mult=1+f*5;
+      }
+      c.rx+=(tx-c.rx)*0.1; c.ry+=(ty-c.ry)*0.1;
+      c.ang+=0.22*mult;
+      const ph=(t+c.ph)*(Math.PI*2/c.dur);
+      const fy=Math.sin(ph)*16, fa=Math.cos(ph)*7;
+      c.el.style.transform=
+        `translate(${c.rx+c.bx}px,${c.ry+c.by+fy}px) rotate(${c.ang+fa}deg)`;
+    });
+  }
+  requestAnimationFrame(frame);
+}
+frame();
+
+/* ---------------- mode switch ---------------- */
+const ease=(a,b,p,f)=>a+(b-a)*f(p);
+const inOut=p=>p<.5?2*p*p:1-Math.pow(-2*p+2,2)/2;
+const backOut=p=>1+2.2*Math.pow(p-1,3)+1.2*Math.pow(p-1,2);
+
+function tween(ms,fn,easeFn,done){
+  const s=performance.now();
+  (function step(now){
+    let p=Math.min(1,(now-s)/ms);
+    fn(easeFn?easeFn(p):p);
+    if(p<1) requestAnimationFrame(step); else if(done) done();
+  })(s);
+}
+
+document.querySelectorAll(".card").forEach(card=>{
+  card.onclick=()=>{
+    if(switching) return;
+    document.querySelectorAll(".card").forEach(c=>c.classList.remove("on"));
+    card.classList.add("on");
+    switchMode(card.dataset.mode);
+  };
+});
+
+function switchMode(mode){
+  switching=true;
+  document.body.classList.toggle("rescue", mode==="rescue");
+
+  /* robot: spin up with blur, settle back */
+  const cen=document.getElementById("center");
+  tween(620, p=>{
+    spin=360*inOut(p);
+    cen.style.filter=`blur(${14*p}px)`;
+  }, null, ()=>{
+    tween(1500, p=>{
+      spin=360+360*backOut(p);
+      cen.style.filter=`blur(${14*(1-p)}px)`;
+    }, null, ()=>{ spin=0; cen.style.filter="none"; });
+  });
+
+  /* debris: implode, then scatter to new places */
+  let done=0;
+  chunks.forEach(c=>{
+    const r=c.el.getBoundingClientRect();
+    const toX=innerWidth/2-(r.left+r.width/2)+c.bx;
+    const toY=innerHeight/2-(r.top+r.height/2)+c.by;
+    const fromX=c.bx, fromY=c.by, a0=c.ang;
+    const nx=(Math.random()-.5)*220, ny=(Math.random()-.5)*220;
+
+    tween(520,p=>{
+      const x=fromX+(toX-fromX)*p*p, y=fromY+(toY-fromY)*p*p;
+      c.el.style.transform=
+        `translate(${x}px,${y}px) rotate(${a0+70*p}deg) scale(${1-.9*p})`;
+      c.el.style.opacity=1-p;
+    },null,()=>{
+      setTimeout(()=>{
+        tween(900,p=>{
+          const e=backOut(p);
+          const x=toX+(nx-toX)*e, y=toY+(ny-toY)*e;
+          c.el.style.transform=
+            `translate(${x}px,${y}px) rotate(${a0+70+90*p}deg) scale(${.1+.9*e})`;
+          c.el.style.opacity=p;
+        },null,()=>{
+          c.bx=nx; c.by=ny; c.ang=a0+160; c.rx=0; c.ry=0;
+          if(++done===chunks.length) switching=false;
+        });
+      },260);
+    });
+  });
+}
+
+/* ---------------- dust motes ---------------- */
+const dust=document.getElementById("dust");
+setInterval(()=>{
+  const m=document.createElement("div");
+  m.className="mote";
+  const s=1.5+Math.random()*4;
+  m.style.width=m.style.height=s+"px";
+  m.style.left=Math.random()*100+"%";
+  m.style.bottom="-20px";
+  m.style.opacity=(Math.random()*.4+.15).toFixed(2);
+  const d=(Math.random()*7+5).toFixed(1);
+  m.style.animation=`rise ${d}s linear forwards`;
+  dust.appendChild(m);
+  setTimeout(()=>m.remove(), d*1000);
+}, 380);
+</script>
+</body>
+</html>

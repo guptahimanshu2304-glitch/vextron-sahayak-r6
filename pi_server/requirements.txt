@@ -1,0 +1,9 @@
+# inside the venv ~/sahayak on the Pi (picamera2 comes from apt: sudo apt install -y python3-picamera2)
+fastapi
+uvicorn[standard]     # [standard] provides the `websockets` package the /ws endpoint needs
+opencv-python-headless
+numpy
+ultralytics           # YOLOv8, runs the NCNN model
+ncnn
+gpiozero
+lgpio                 # RPi.GPIO does not work on the Pi 5
