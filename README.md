@@ -12,14 +12,6 @@ A teleoperated 6-wheel rocker-bogie disaster-response robot. An operator drives 
 
 ![dashboard](docs/images/photos-to-add/dashboard.png)
 
-*(Add your own photos to `docs/images/photos-to-add/` with the names above; see the README in that folder.)*
-
-Brain of the robot, a Raspberry Pi 5 with active cooler and official 27 W supply, and its 32 GB microSD:
-
-| Pi 5 + PSU | Pi 5 underside |
-|---|---|
-| ![pi](docs/images/hardware/raspberry-pi5-with-psu.jpg) | ![pi back](docs/images/hardware/raspberry-pi5-underside-32gb-sd.jpg) |
-
 ## What it does
 
 - **Teleoperation:** browser dashboard (WASD or gamepad), commands at 20 Hz over WebSocket.
